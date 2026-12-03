@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Inspect saved pcap/pcapng files with Python 3.7+ and native or containerized TShark. Never capture live traffic."""
+
+import argparse
+from contextlib import contextmanager
+from itertools import zip_longest
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+
+IMAGE = 'nicolaka/netshoot:v0.17@sha256:7c6d613e96cbd29bc74f2d1d35035eeb2ec5e7b1cfbbc3277bd697bc3db7b40a'
+
+
+class CaptureError(Exception):
+    pass
+
+
+@contextmanager
+def read_with_tshark(file, *options):
+    path = Path(file).resolve()
+    if not path.is_file():
+        raise CaptureError(f'{file}: expected a regular pcap or pcapng file')
+    # Docker receives this descriptor directly; seek the underlying file, not a Python read buffer.
+    with path.open('rb', buffering=0) as source:
+        if source.read(4).hex() not in ('d4c3b2a1', 'a1b2c3d4', '4d3cb2a1', 'a1b23c4d', '0a0d0d0a'):
+            raise CaptureError(f'{file}: missing pcap/pcapng header')
+        app = '/Applications/Wireshark.app/Contents/MacOS/tshark'
+        if 'TSHARK' in os.environ:
+            exe = os.environ['TSHARK']
+            if not exe:
+                raise CaptureError('TSHARK is empty; set an executable path or unset TSHARK')
+        else:
+            exe = shutil.which('tshark') or (app if os.access(app, os.X_OK) else None)
+        if exe:
+            command = [exe, '-n', '-r', str(path), *options]
+            stdin = subprocess.DEVNULL
+        else:
+            docker = shutil.which('docker')
+            if not docker:
+                raise CaptureError('Install TShark or Docker, or set TSHARK to the TShark executable.')
+            command = [docker, 'run', '--rm', '-i', '--network', 'none', '--read-only',
+                       '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
+                       '--user', '65534:65534', '--entrypoint', 'tshark', IMAGE,
+                       '-n', '-r', '-', *options]
+            source.seek(0)
+            stdin = source
+        with subprocess.Popen(command, stdin=stdin, stdout=subprocess.PIPE,
+                              text=True, encoding='utf-8') as proc:
+            try:
+                yield proc.stdout
+            except BaseException:
+                proc.kill()
+                raise
+            finally:
+                proc.stdout.close()
+            result = proc.wait()
+            if result:
+                raise CaptureError(f'TShark failed reading {file} (exit {result})')
+
+
+def list_frames(file):
+    fields = ('frame.number', 'frame.cap_len', 'frame.len', 'eth.dst')
+    options = [arg for field in fields for arg in ('-e', field)]
+    with read_with_tshark(file, '-T', 'fields', '-E', 'occurrence=f', *options) as stream:
+        print('FRAME  CAPTURED  WIRE  DESTINATION')
+        for line in stream:
+            number, captured, wire, dst = line.rstrip('\r\n').split('\t')
+            print(f'{int(number):5}  {int(captured):8}  {int(wire):4}  {dst or "-"}')
+
+
+@contextmanager
+def frames(file, *filters):
+    # EK is newline-delimited JSON. Use the captured frame, not decoded payload fields.
+    with read_with_tshark(file, *filters, '-T', 'ek', '-x', '-j', 'frame') as stream:
+        def decode():
+            for line in stream:
+                row = json.loads(line)
+                if 'index' in row:  # Elasticsearch bulk metadata, not a packet.
+                    continue
+                yield bytes.fromhex(row['layers']['frame_raw'])
+        yield decode()
+
+
+def show_bytes(file, index):
+    with frames(file, '-Y', f'frame.number == {index}') as stream:
+        selected = list(stream)
+    if len(selected) != 1:
+        raise CaptureError(f'{file}: frame {index} not found')
+    packet = selected[0]
+    print(f'Frame {index}: {len(packet)} captured bytes')
+    for offset in range(0, len(packet), 16):
+        part = packet[offset:offset + 16]
+        hexes = ' '.join(f'{b:02x}' for b in part)
+        chars = ''.join(chr(b) if 32 <= b < 127 else '.' for b in part)
+        print(f'{offset:04x}  {hexes:<47}  {chars}')
+
+
+def frame_count(n):
+    return f'{n} frame' if n == 1 else f'{n} frames'
+
+
+def compare(left, right):
+    counts = [0, 0]
+    first = None
+    with frames(left) as lhs, frames(right) as rhs:
+        for n, (a, b) in enumerate(zip_longest(lhs, rhs), 1):
+            counts[0] += a is not None
+            counts[1] += b is not None
+            # Finish both reads, even after a difference, to detect corrupt tails.
+            if first is not None or a == b:
+                continue
+            if a is None or b is None:
+                first = f'frame {n} exists only in {right if a is None else left}'
+            else:
+                for offset, (x, y) in enumerate(zip_longest(a, b)):
+                    if x != y:
+                        left_byte = 'end of frame' if x is None else f'0x{x:02x}'
+                        right_byte = 'end of frame' if y is None else f'0x{y:02x}'
+                        first = f'frame {n}, byte offset {offset}: {left_byte} vs {right_byte}'
+                        break
+    if first:
+        print(f'DIFFERENT: {left} ({frame_count(counts[0])}) vs {right} ({frame_count(counts[1])}); {first}')
+        return 1
+    print(f'EQUAL: {left} == {right}; {frame_count(counts[0])}, same captured bytes in order')
+    return 0
+
+
+def positive_integer(value):
+    if not re.fullmatch(r'[1-9][0-9]*', value):
+        raise argparse.ArgumentTypeError('use a positive decimal frame number, starting at 1')
+    return int(value)
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__, epilog='compare exits 0 for equal frames, 1 for a difference, and 2 for an error. Capture timestamps and other record metadata are ignored.')
+    cmds = cli.add_subparsers(dest='command', required=True)
+    cmds.add_parser('list', help='list captured/wire lengths and decoded destination MAC').add_argument('file')
+    show = cmds.add_parser('bytes', help='dump all captured bytes of one numbered frame')
+    show.add_argument('file')
+    show.add_argument('frame', type=positive_integer)
+    cmp = cmds.add_parser('compare', help='compare ordered, captured frame bytes')
+    cmp.add_argument('left')
+    cmp.add_argument('right')
+    args = cli.parse_args()
+    try:
+        if args.command == 'list':
+            list_frames(args.file)
+        elif args.command == 'bytes':
+            show_bytes(args.file, args.frame)
+        else:
+            return compare(args.left, args.right)
+    except (CaptureError, OSError, ValueError, KeyError, TypeError) as exc:
+        cli.exit(2, f'pcap: {exc}\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
