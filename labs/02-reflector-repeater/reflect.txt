@@ -1,0 +1,2 @@
+table_add PortPolicy.port_rule PortPolicy.reflect 0 =>
+table_add PortPolicy.port_rule PortPolicy.reflect 1 =>
