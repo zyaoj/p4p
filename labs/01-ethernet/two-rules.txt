@@ -1,0 +1,2 @@
+table_add IngressPipe.dst_mac IngressPipe.forward 0x020000000001 => 1
+table_add IngressPipe.dst_mac IngressPipe.forward 0x020000000002 => 1

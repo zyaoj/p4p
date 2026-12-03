@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd)
+image=p4lang/p4c:1.2.5.20@sha256:3aa5829c272714b5356866f1d9e8caa886c640c10aa545c3035a5e0c8f1c0264
+opts=(--platform linux/amd64 --network none --cap-drop ALL --security-opt no-new-privileges --workdir /tmp --env PYTHONPATH=/tmp/tools --env PYTHONDONTWRITEBYTECODE=1)
+usage() { echo 'Usage: ./p4lab list | doctor | compile [LAB] | test [LAB [CASE]]' >&2; exit 2; }
+mode=${1:-test}
+case $mode in
+  list) for f in "$root"/labs/*/main.p4; do dir=${f%/*}; echo "${dir##*/}"; done; exit 0 ;;
+  doctor) [[ $# == 1 ]] || usage ;;
+  test|compile) [[ $# -le 3 ]] || usage; [[ $mode == test || $# -le 2 ]] || usage ;;
+  *) usage ;;
+esac
+if ! docker info --format 'Docker {{.ServerVersion}} ({{.Architecture}})'; then
+  echo 'Start your Docker engine first. On macOS: docker desktop start' >&2; exit 1
+fi
+if [[ $mode == doctor ]]; then
+  exec docker run --rm "${opts[@]}" --entrypoint bash "$image" -ceu 'p4c-bm2-ss --version; printf "BMv2 "; simple_switch --version; simple_switch_CLI --help >/dev/null; python3 --version'
+fi
+mkdir -p "$root/build"
+out=$(mktemp -d "$root/build/${mode}.XXXXXXXX"); echo "Artifacts: $out"
+cid=$(docker create "${opts[@]}" --entrypoint timeout "$image" -k 3 300 python3 -u /tmp/tools/replay.py "$mode" "${2:-}" "${3:-}")
+trap 'docker rm -f "$cid" >/dev/null || :' EXIT
+trap 'exit 130' INT; trap 'exit 143' TERM
+docker cp "$root/labs" "$cid:/tmp/labs"; docker cp "$root/tools" "$cid:/tmp/tools"
+status=0; docker start -a "$cid" || status=$?
+code=$(docker inspect --format '{{.State.ExitCode}}' "$cid")
+docker cp "$cid:/tmp/results/." "$out/"
+if [[ $code != 0 ]]; then exit "$code"; fi
+exit "$status"
