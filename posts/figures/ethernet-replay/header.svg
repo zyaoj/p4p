@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1020" viewBox="0 0 800 510" role="img" aria-labelledby="title description">
+  <title id="title">目的地址完整，以太网头仍然不完整</title>
+  <desc id="description">每格一字节。完整以太网头依次有六字节目的地址、六字节源地址及两字节类型。B 只保留 C 的前十字节，缺少源地址末两字节以及整个类型字段，共四字节。</desc>
+  <defs>
+    <style>
+      text {font-family:'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC','Microsoft YaHei',sans-serif;fill:#1c3032}
+      .title {font-size:39px;font-weight:700} .t {font-size:24px;font-weight:600}
+      .note {font-size:22px} .small {font-size:20px} .data {fill:#07665e} .muted {fill:#475c5d} .cut {fill:#984927}
+      .byte {font-family:Menlo,Consolas,monospace;font-size:24px;text-anchor:middle}
+    </style>
+    <pattern id="missing" patternUnits="userSpaceOnUse" width="9" height="9"><rect width="9" height="9" fill="#faf2e9"/><path d="M-3 3l6-6m-3 12 9-9m-3 12 6-6" stroke="#e3cdb5" stroke-width="1"/></pattern>
+    <g id="grid" fill="none" stroke="#9ab1af" stroke-width="1"><path d="M92 0v49m52-49v49m52-49v49m52-49v49m52-49v49m52-49v49m52-49v49m52-49v49m52-49v49m52-49v49m52-49v49m52-49v49m52-49v49"/></g>
+    <g id="addresses" class="byte"><text x="66" y="33">02</text><text x="118" y="33">00</text><text x="170" y="33">00</text><text x="222" y="33">00</text><text x="274" y="33">00</text><text x="326" y="33">01</text><text x="378" y="33">02</text><text x="430" y="33">00</text><text x="482" y="33">00</text><text x="534" y="33">00</text></g>
+  </defs>
+  <rect width="800" height="510" fill="#fffefa"/>
+  <text x="38" y="46" class="small data">图 2　拆开以太网头</text>
+  <text x="38" y="100" class="title">B 保留了目的地址，却少了 4 字节</text>
+  <text x="40" y="160" class="t">C 的完整帧头</text><text x="765" y="160" class="small muted" text-anchor="end">每格 1 字节，按十六进制表示</text>
+  <text x="196" y="209" class="note" text-anchor="middle">目的 MAC · 6</text><text x="508" y="209" class="note" text-anchor="middle">源 MAC · 6</text><text x="716" y="209" class="note" text-anchor="middle">类型 · 2</text>
+  <g transform="translate(0 224)">
+    <rect x="40" width="312" height="49" fill="#d8ece4"/><rect x="352" width="312" height="49" fill="#e5edf3"/><rect x="664" width="104" height="49" fill="#f1eadd"/>
+    <use href="#grid"/><rect x="40" width="728" height="49" stroke="#668682" stroke-width="1.5" fill="none"/><path d="M352 0v49m312-49v49" fill="none" stroke="#668682" stroke-width="2"/>
+    <use href="#addresses"/><g class="byte"><text x="586" y="33">00</text><text x="638" y="33">10</text><text x="690" y="33">88</text><text x="742" y="33">b5</text></g>
+  </g>
+  <text x="40" y="329" class="t">B 只有前 10 字节</text>
+  <g transform="translate(0 347)">
+    <rect x="40" width="312" height="49" fill="#d8ece4"/><rect x="352" width="208" height="49" fill="#e5edf3"/><rect x="560" width="208" height="49" fill="url(#missing)"/>
+    <use href="#grid"/><rect x="40" width="728" height="49" stroke="#668682" stroke-width="1.5" fill="none"/><path d="M352 0v49m312-49v49" fill="none" stroke="#668682" stroke-width="2"/>
+    <use href="#addresses"/><path d="M560 -9v67" stroke="#a74825" stroke-width="3"/>
+  </g>
+  <path d="M560 417v9h208v-9" fill="none" stroke="#a74825" stroke-width="2"/>
+  <text x="40" y="467" class="note muted">完整的目的 MAC ＋ 源 MAC 的前 4 字节</text>
+  <text x="664" y="467" class="note cut" text-anchor="middle">这 4 字节没有送入</text>
+</svg>
