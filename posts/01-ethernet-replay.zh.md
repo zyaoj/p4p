@@ -6,9 +6,9 @@
 
 ## 实验拓扑：一台交换机，两个端口
 
-![实验拓扑：A、B、C 从输入抓包进入 BMv2 的端口 0，两个端口各自记录发出的帧。控制面的 CLI 通过另一条连接给目的 MAC 表写规则。](figures/ethernet-replay/topology.png)
+![输入抓包在左，BMv2 交换机在中，出口抓包在右。帧从端口 0 进入、可从端口 1 发出；上方的 CLI 通过虚线所示的控制连接写表。](figures/ethernet-replay/topology.png)
 
-图 1。第五篇用四台主机观察泛洪；这次只有一个输入方向，端口接抓包文件就够了。顺着实线读：`port0_in.pcap` 代替发送主机，依次送入 A、B、C；要看谁到达另一端，就打开 `port1_out.pcap`。端口 1 也能收，但这次不给它送帧。我们同时记录 `port0_out.pcap`，这样，即使交换机把帧送回入口，也不会误以为它丢了。
+图 1。和第五篇的四主机拓扑比，这次只用一台交换机。沿实线从左往右读：`port0_in.pcap` 代替发送主机，把 A、B、C 依次送入端口 0；从端口 1 发出的帧记在右侧的 `port1_out.pcap`。图里省去了反方向：端口 1 没有输入，端口 0 的输出也单独留了一份抓包，以免把送回入口的帧误算成丢帧。
 
 图里的交换机是 Docker 容器里运行的 BMv2 软件交换机。虚线是控制面：回放前，`simple_switch_CLI` 通过 Thrift 把规则写进 `dst_mac` 表。这三个帧都从端口 0 进入交换机，不经过 CLI，也不经过电脑的物理网卡。
 
@@ -69,3 +69,5 @@ PASS 01-ethernet/two-rules: 3 in; p0=0, p1=2 out; bytes match
 | C | `Transmitting packet of size 60 out of port 1` |
 
 最后回到运行目录下的 `01-ethernet/`，对比 `one-rule/port1_out.pcap` 和 `two-rules/port1_out.pcap`。两份出口抓包里都有 C，只有第二份多出了 A；`bytes match` 还核对了这些帧的顺序和每个字节。下一次遇到“明明加了表项，包还是不通”，先看这帧的交换机日志：它查过表但没有匹配项，还是在查表之前就被丢了？
+
+图稿可用 Excalidraw 打开：[实验拓扑](figures/ethernet-replay/topology.excalidraw)、[以太网头](figures/ethernet-replay/header.excalidraw)。
