@@ -1,0 +1,1 @@
+table_add Bridge.destinations Bridge.send_to 0x020000000003 => 2

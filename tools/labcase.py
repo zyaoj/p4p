@@ -1,7 +1,6 @@
 """A packet exercise: install rules, send bytes on ports, expect bytes on ports."""
 from dataclasses import dataclass
 import struct
-from pathlib import Path
 
 
 @dataclass

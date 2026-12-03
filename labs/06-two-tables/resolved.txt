@@ -1,0 +1,3 @@
+table_add RoutePipe.routes RoutePipe.select_next 192.0.2.0/24 => 7
+table_add RoutePipe.routes RoutePipe.select_next 192.0.2.128/25 => 9
+table_add RoutePipe.neighbors RoutePipe.transmit 7 => 1 0x0200000000a1 0x0200000000b1

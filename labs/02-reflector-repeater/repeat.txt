@@ -1,0 +1,2 @@
+table_add PortPolicy.port_rule PortPolicy.repeat_to 0 => 1
+table_add PortPolicy.port_rule PortPolicy.repeat_to 1 => 0

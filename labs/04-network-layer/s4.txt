@@ -1,0 +1,4 @@
+table_add Route.prefixes Route.via 10.0.1.1/32 => 2 09:00:00:00:01:00
+table_add Route.prefixes Route.via 10.0.2.2/32 => 2 09:00:00:00:01:00
+table_add Route.prefixes Route.via 10.0.3.3/32 => 1 09:00:00:00:02:00
+table_add Route.prefixes Route.via 10.0.4.4/32 => 1 09:00:00:00:02:00

@@ -1,0 +1,2 @@
+table_add PortPolicy.port_rule PortPolicy.fixed_pair 0 =>
+table_add PortPolicy.port_rule PortPolicy.fixed_pair 1 =>

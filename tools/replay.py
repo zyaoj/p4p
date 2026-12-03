@@ -119,10 +119,12 @@ def run_case(json_path: Path, labdir: Path, case: Case, outdir: Path):
     (outdir/'frames.txt').write_text('\n'.join(lines)+'\n')
     for i in ports:
         want = case.outputs.get(i, [])
-        if got[i] != want:
-            for index, (x,y) in enumerate(zip(got[i], want)):
-                if x != y: raise AssertionError(f'{case.name}: port {i}, frame {index}: got {x.hex()}, expected {y.hex()}')
-            raise AssertionError(f'{case.name}: port {i} emitted {len(got[i])} frames, expected {len(want)}')
+        if len(got[i]) != len(want):
+            unit = 'frame' if len(got[i]) == 1 else 'frames'
+            raise AssertionError(f'{case.name}: port {i} emitted {len(got[i])} {unit}, expected {len(want)}')
+        for index, (observed, expected) in enumerate(zip(got[i], want)):
+            if observed != expected:
+                raise AssertionError(f'{case.name}: port {i}, frame {index}: got {observed.hex()}, expected {expected.hex()}')
     print(f'PASS {labdir.name}/{case.name}: {n} in; ' + ', '.join(f'p{i}={len(got[i])}' for i in ports) + ' out; bytes match', flush=True)
     return got
 
