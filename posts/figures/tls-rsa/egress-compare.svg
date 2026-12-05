@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="580" viewBox="0 0 800 290" role="img" aria-labelledby="title desc">
+  <title id="title">TShark 对比两份端口 2 审计抓包</title>
+  <desc id="desc">TShark 读取 one-suite 与 openssl-default 两份端口 2 抓包。one-suite 只有端口 50003 的 0x009d，长 128 字节；openssl-default 多出端口 50004 的 0x002f，长 156 字节。</desc>
+  <defs>
+    <style>
+      text { font-family: 'JetBrains Mono',Menlo,Consolas,'WenQuanYi Micro Hei Mono',monospace; font-size: 16.5px; fill: #1c2224; white-space: pre; }
+      .prompt { fill: #5e666b; }
+      .hdr { fill: #475c5d; }
+      .hi { fill: #984927; font-weight: 700; }
+    </style>
+  </defs>
+  <rect width="800" height="290" fill="#ffffff"/>
+  <rect x="20" y="16" width="760" height="258" rx="6" fill="#fcfcfa" stroke="#d5dcda" stroke-width="1.2"/>
+  <g transform="translate(36 46)">
+    <text y="0"><tspan class="prompt">$ </tspan>cols=(-T fields -E header=y -e frame.number -e tcp.dstport \</text>
+    <text y="24">        -e tls.handshake.ciphersuite -e frame.len)</text>
+    <text y="54"><tspan class="prompt">$ </tspan>tshark -nr one-suite/port2_out.pcap "${cols[@]}" | column -t</text>
+    <text y="78" class="hdr">frame.number  tcp.dstport  tls.handshake.ciphersuite  frame.len</text>
+    <text y="102">1             50003        <tspan class="hi">0x009d</tspan>                     128</text>
+    <text y="136"><tspan class="prompt">$ </tspan>tshark -nr openssl-default/port2_out.pcap "${cols[@]}" | column -t</text>
+    <text y="160" class="hdr">frame.number  tcp.dstport  tls.handshake.ciphersuite  frame.len</text>
+    <text y="184">1             50003        <tspan class="hi">0x009d</tspan>                     128</text>
+    <text y="208">2             50004        <tspan class="hi">0x002f</tspan>                     156</text>
+  </g>
+</svg>
