@@ -1,6 +1,6 @@
 # Which handshake would a leaked RSA key decrypt?
 
-A server's RSA certificate plays one of two roles in TLS 1.2. With a `TLS_RSA_WITH_*` suite, the client encrypts the premaster secret with the server's RSA public key. Anyone who records the handshake and later obtains that private key can derive the session keys. With `TLS_ECDHE_RSA_WITH_*`, RSA signs an ephemeral key exchange instead. TLS 1.3 removes RSA key transport altogether. The ServerHello travels in cleartext and names the selected suite, so a switch can tell these cases apart without decrypting anything. From the repository root, run:
+A server's RSA certificate plays one of two roles in TLS 1.2. With a `TLS_RSA_WITH_*` suite, the client encrypts the premaster secret with the server's RSA public key. Anyone who records the handshake and later obtains that private key can derive the session keys. With `TLS_ECDHE_RSA_WITH_*`, RSA signs an ephemeral key exchange instead. TLS 1.3 removes RSA key transport altogether. The ServerHello travels in cleartext and names the selected suite, so a switch can tell these cases apart without decrypting anything. The [Chinese walkthrough](../../posts/07-tls-rsa-replay.zh.md) follows the frames through the parser and captures, and [the RSA protocol note](../../docs/rsa-protocols.md) surveys which network protocols expose RSA fields on the wire. From the repository root, run:
 
 ```sh
 ./p4lab test 07-tls-rsa

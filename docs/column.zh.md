@@ -11,7 +11,7 @@
 | [五：实战链路层](https://zhuanlan.zhihu.com/p/350287119) | [静态转发、四端口泛洪、clone 和 digest 两种 MAC 学习](../labs/03-link-layer/README.md) | 在同一个运行中的交换机上，观察从泛洪到单播的变化，并读回两条已学习的表项。 |
 | [六：实战网络层，自定义拓扑结构](https://zhuanlan.zhihu.com/p/353451052) | [四台交换机、四个主机端点的 IPv4 往返路径](../labs/04-network-layer/README.md) | 把每一跳实际发出的帧送进下一跳。核对两条往返路径的出口、MAC 和 TTL。 |
 
-[目的 MAC 匹配，P4 交换机为什么还会丢帧？](../posts/01-ethernet-replay.zh.md)是这次新增的教程，不占旧专栏的编号。
+[目的 MAC 匹配，P4 交换机为什么还会丢帧？](../posts/01-ethernet-replay.zh.md)和[同样是 RSA 证书，交换机怎么分清哪次 TLS 握手没有前向保密？](../posts/07-tls-rsa-replay.zh.md)是仓库新增的教程，不占旧专栏的编号。
 
 ## 参考和边界
 

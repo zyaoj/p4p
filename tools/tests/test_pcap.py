@@ -1,13 +1,21 @@
 """Offline integration tests. Run with Python 3 and either TShark or Docker."""
 from pathlib import Path
 import os
+import runpy
+import shutil
 import struct
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
 
-PCAP = Path(__file__).resolve().parents[1] / 'pcap'
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from labcase import read_capture
+
+PCAP = ROOT / 'tools/pcap'
+TLS_CAPS = ROOT / 'posts/figures/tls-rsa/captures'
 ETH = bytes.fromhex('02000000000102000000001088b5')
 
 
@@ -86,6 +94,56 @@ class PcapCLI(unittest.TestCase):
         self.invoke('compare', left, right, status=2)
         capture(left, [ETH+b'X', ETH]); capture(right, [ETH+b'Y', ETH]); right.write_bytes(right.read_bytes()[:-1])
         self.invoke('compare', left, right, status=2)  # Early mismatch must not mask the read error.
+
+    def test_published_tls_rsa_captures_match_cases_and_decode_cleanly(self):
+        cases = {c.name: c for c in runpy.run_path(str(ROOT / 'labs/07-tls-rsa/cases.py'))['CASES']}
+        expected = {
+            'one-suite/port0_in.pcap': cases['one-suite'].inputs[0],
+            'one-suite/port1_out.pcap': cases['one-suite'].outputs[1],
+            'one-suite/port2_out.pcap': cases['one-suite'].outputs[2],
+            'openssl-default/port1_out.pcap': cases['openssl-default'].outputs[1],
+            'openssl-default/port2_out.pcap': cases['openssl-default'].outputs[2],
+        }
+        for rel, frames in expected.items():
+            self.assertEqual(read_capture(TLS_CAPS / rel), frames, rel)
+
+        listed = self.invoke('list', TLS_CAPS / 'one-suite/port0_in.pcap').splitlines()
+        self.assertEqual(len(listed), 10)
+        self.assertEqual(listed[3].split(), ['3', '128', '128', '02:00:00:00:00:0a'])
+        self.assertEqual(listed[4].split(), ['4', '156', '156', '02:00:00:00:00:0a'])
+        self.assertIn('6f 1a 00 2f', self.invoke('bytes', TLS_CAPS / 'one-suite/port0_in.pcap', '4'))
+        diff = self.invoke('compare', TLS_CAPS / 'one-suite/port2_out.pcap',
+                           TLS_CAPS / 'openssl-default/port2_out.pcap', status=1)
+        self.assertIn('(1 frame)', diff)
+        self.assertIn('(2 frames)', diff)
+        self.assertIn('frame 2 exists only in', diff)
+
+        tshark = os.environ.get('TSHARK') or shutil.which('tshark')
+        if not tshark:
+            return
+        cols = ['-T', 'fields', '-e', 'frame.number', '-e', 'tcp.dstport',
+                '-e', 'tls.handshake.ciphersuite', '-e', 'frame.len']
+        one = subprocess.run([tshark, '-nr', str(TLS_CAPS / 'one-suite/port2_out.pcap'), *cols],
+                             check=True, capture_output=True, text=True).stdout.splitlines()
+        full = subprocess.run([tshark, '-nr', str(TLS_CAPS / 'openssl-default/port2_out.pcap'), *cols],
+                              check=True, capture_output=True, text=True).stdout.splitlines()
+        self.assertEqual([r.split('\t') for r in one], [['1', '50003', '0x009d', '128']])
+        self.assertEqual([r.split('\t') for r in full],
+                         [['1', '50003', '0x009d', '128'], ['2', '50004', '0x002f', '156']])
+        retrans = subprocess.run(
+            [tshark, '-nr', str(TLS_CAPS / 'one-suite/port0_in.pcap'),
+             '-Y', 'tcp.analysis.retransmission', '-T', 'fields', '-e', 'frame.number'],
+            check=True, capture_output=True, text=True).stdout.strip()
+        self.assertEqual(retrans, '')
+        ingress = subprocess.run(
+            [tshark, '-nr', str(TLS_CAPS / 'one-suite/port0_in.pcap'),
+             '-Y', 'tls.handshake.type == 2', '-T', 'fields',
+             '-e', 'tcp.dstport', '-e', 'tls.handshake.ciphersuite'],
+            check=True, capture_output=True, text=True).stdout.splitlines()
+        suites = dict(row.split('\t') for row in ingress)
+        for port, suite in [('50002', '0xc030'), ('50003', '0x009d'),
+                            ('50004', '0x002f'), ('50005', '0x1302')]:
+            self.assertEqual(suites.get(port), suite)
 
 
 if __name__ == '__main__':

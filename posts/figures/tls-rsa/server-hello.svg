@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1220" viewBox="0 0 800 610" role="img" aria-labelledby="title desc">
+  <title id="title">TLS ServerHello 的可变偏移与截断位置</title>
+  <desc id="desc">对比三个 TLS ServerHello 载荷：帧 3 的 Session ID 长 0 字节，密码套件 00 9d 紧跟在第 44 字节；帧 4 的 Session ID 长 32 字节，密码套件 00 2f 顺延到第 76 字节；帧 9 在第 70 字节截断，缺少后 6 字节 Session ID 与 2 字节密码套件，解析器报 BadLength。</desc>
+  <defs>
+    <style>
+      text { font-family: 'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC','Microsoft YaHei','WenQuanYi Micro Hei',sans-serif; fill: #1c3032; }
+      .title { font-size: 32px; font-weight: 700; }
+      .t { font-size: 21px; font-weight: 600; }
+      .note { font-size: 18px; }
+      .small { font-size: 16px; }
+      .data { fill: #07665e; }
+      .muted { fill: #475c5d; }
+      .cut { fill: #984927; }
+      .byte { font-family: 'JetBrains Mono',Menlo,Consolas,'WenQuanYi Micro Hei Mono',monospace; font-size: 18px; text-anchor: middle; }
+      .bytesm { font-family: 'JetBrains Mono',Menlo,Consolas,'WenQuanYi Micro Hei Mono',monospace; font-size: 15px; text-anchor: middle; }
+    </style>
+    <pattern id="missing" patternUnits="userSpaceOnUse" width="9" height="9">
+      <rect width="9" height="9" fill="#faf2e9"/>
+      <path d="M-3 3l6-6m-3 12 9-9m-3 12 6-6" stroke="#e3cdb5" stroke-width="1"/>
+    </pattern>
+    <g id="prefix-cells">
+      <rect x="36" width="90" height="48" fill="#d8ece4" stroke="#668682" stroke-width="1.5"/>
+      <rect x="126" width="76" height="48" fill="#d8ece4" stroke="#668682" stroke-width="1.5"/>
+      <rect x="202" width="140" height="48" fill="#e5edf3" stroke="#668682" stroke-width="1.5"/>
+      <rect x="342" width="50" height="48" fill="#f1eadd" stroke="#668682" stroke-width="1.5"/>
+      <text x="81" y="30" class="bytesm">16 03 03</text>
+      <text x="164" y="30" class="bytesm">02 ..</text>
+      <text x="272" y="30" class="bytesm">03 03 + 32B</text>
+    </g>
+  </defs>
+
+  <rect width="800" height="610" fill="#fffefa"/>
+  <text x="36" y="42" class="small data">图 2　拆开 ServerHello 载荷（前 66 字节为以太网、IPv4 与 TCP）</text>
+  <text x="36" y="88" class="title">Session ID 变长，密码套件不在固定偏移</text>
+
+  <!-- Column headers -->
+  <text x="81" y="130" class="small muted" text-anchor="middle">记录头 · 5</text>
+  <text x="164" y="130" class="small muted" text-anchor="middle">握手头 · 4</text>
+  <text x="272" y="130" class="small muted" text-anchor="middle">版本+随机数 · 34</text>
+  <text x="367" y="130" class="small muted" text-anchor="middle">长·1</text>
+  <text x="404" y="130" class="small muted" text-anchor="start">偏移 44 起：可变 Session ID 与 2B 套件</text>
+
+  <!-- Row 1: Frame 3 (rsa_gcm, sid=0, suite 00 9d at offset 44) -->
+  <text x="36" y="168" class="t">帧 3 · 009d（Session ID = 0 字节，静态 RSA-GCM）</text>
+  <g transform="translate(0 180)">
+    <use href="#prefix-cells"/>
+    <text x="367" y="30" class="byte">00</text>
+    <rect x="392" width="84" height="48" fill="#f7dec4" stroke="#a74825" stroke-width="2"/>
+    <text x="434" y="31" class="byte cut" font-weight="700">00 9d</text>
+    <rect x="476" width="96" height="48" fill="#f3f5f4" stroke="#9ab1af" stroke-width="1.2"/>
+    <text x="524" y="30" class="small muted" text-anchor="middle">压缩+扩展…</text>
+  </g>
+  <text x="392" y="247" class="small cut">偏移 44：直接读出 00 9d</text>
+
+  <!-- Row 2: Frame 4 (rsa_cbc, sid=32, suite 00 2f at offset 76) -->
+  <text x="36" y="294" class="t">帧 4 · 002f（Session ID = 32 字节，静态 RSA-CBC）</text>
+  <g transform="translate(0 306)">
+    <use href="#prefix-cells"/>
+    <text x="367" y="30" class="byte">20</text>
+    <rect x="392" width="208" height="48" fill="#f1eadd" stroke="#668682" stroke-width="1.5"/>
+    <text x="496" y="30" class="bytesm">25 12 .. 6f 1a (32B)</text>
+    <rect x="600" width="84" height="48" fill="#f7dec4" stroke="#a74825" stroke-width="2"/>
+    <text x="642" y="31" class="byte cut" font-weight="700">00 2f</text>
+    <rect x="684" width="80" height="48" fill="#f3f5f4" stroke="#9ab1af" stroke-width="1.2"/>
+    <text x="724" y="30" class="small muted" text-anchor="middle">压缩+扩展</text>
+  </g>
+  <text x="764" y="373" class="small cut" text-anchor="end">偏移 76：跳过 32B 后读出 00 2f</text>
+
+  <!-- Row 3: Frame 9 (cut_session, truncated at 70B) -->
+  <text x="36" y="420" class="t">帧 9 · 截断帧（声明 Session ID = 32 字节，TCP 载荷止于 70 字节）</text>
+  <g transform="translate(0 432)">
+    <use href="#prefix-cells"/>
+    <text x="367" y="30" class="byte">20</text>
+    <rect x="392" width="169" height="48" fill="#f1eadd" stroke="#668682" stroke-width="1.5"/>
+    <text x="476" y="30" class="bytesm">Session ID 前 26B</text>
+    <rect x="561" width="39" height="48" fill="url(#missing)" stroke="#668682" stroke-width="1.5"/>
+    <rect x="600" width="84" height="48" fill="url(#missing)" stroke="#a74825" stroke-width="1.5" stroke-dasharray="5 3"/>
+    <text x="642" y="30" class="small cut" text-anchor="middle">套件缺失</text>
+    <path d="M561 -8 V56" stroke="#a74825" stroke-width="3"/>
+  </g>
+  <path d="M561 495 v9 H684 v-9" fill="none" stroke="#a74825" stroke-width="2"/>
+  <text x="622" y="527" class="small cut" text-anchor="middle">缺少 6B + 套件 2B（BadLength）</text>
+
+  <!-- Divider + Frame 8 note -->
+  <path d="M36 550 H764" stroke="#d9e0de" stroke-width="1.2"/>
+  <text x="36" y="582" class="small muted">另：帧 8 偏移 43 的长度字节为 21（33 字节，超过 RFC 上限 32），解析器报 LongSessionId 丢弃。</text>
+</svg>
