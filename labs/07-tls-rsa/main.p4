@@ -4,7 +4,7 @@
 const bit<16> IPV4 = 0x0800;
 const bit<8> TCP = 6;
 const bit<8> SERVER_HELLO = 2;
-error { BadLength, Fragment, LongSessionId }
+error { BadLength, Fragment, LongSessionId, UnsupportedIPv4 }
 
 header ethernet_t { bit<48> dst; bit<48> src; bit<16> kind; }
 header ipv4_t {
@@ -44,7 +44,7 @@ parser ReadHeaders(packet_in pkt, out headers_t h, inout metadata_t meta,
     }
     state ipv4 {
         pkt.extract(h.ip);
-        verify(h.ip.version == 4 && h.ip.ihl == 5, error.BadLength);
+        verify(h.ip.version == 4 && h.ip.ihl == 5, error.UnsupportedIPv4);
         verify(h.ip.length >= 20 && sm.packet_length >= 14 + (bit<32>)h.ip.length, error.BadLength);
         verify(h.ip.fragment == 0 && h.ip.flags[0:0] == 0, error.Fragment);
         transition select(h.ip.protocol) { TCP: tcp; default: accept; }
@@ -70,15 +70,20 @@ parser ReadHeaders(packet_in pkt, out headers_t h, inout metadata_t meta,
     }
     state tls_handshake {
         pkt.extract(h.record);
+        transition select(h.record.length) { 0 &&& 0xfffc: accept; default: tls_handshake_header; }
+    }
+    state tls_handshake_header {
         pkt.extract(h.handshake);
         transition select(h.handshake.msg_type) { SERVER_HELLO: server_hello; default: accept; }
     }
     state server_hello {
         // 5 record + 4 handshake + 2 version + 32 random + 1 length + 2 suite bytes.
-        verify(payload >= 46, error.BadLength);
+        verify(payload >= 46 && h.record.length >= 41 && h.handshake.length >= 37, error.BadLength);
         pkt.extract(h.hello);
         verify(h.hello.session_id_length <= 32, error.LongSessionId);
         verify(payload >= 46 + (bit<16>)h.hello.session_id_length, error.BadLength);
+        verify(h.record.length >= 41 + (bit<16>)h.hello.session_id_length, error.BadLength);
+        verify(h.handshake.length >= 37 + (bit<24>)h.hello.session_id_length, error.BadLength);
         transition select(h.hello.session_id_length) { 0: read_suite; default: read_session_id; }
     }
     state read_session_id {

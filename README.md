@@ -33,7 +33,7 @@ Both cases send the same bytes. Adding one table entry recovers the frame whose 
 | [06 · Two-table forwarding](labs/06-two-tables/README.md) | What happens when a prefix matches but its next hop has no forwarding entry? |
 | [07 · TLS key exchange](labs/07-tls-rsa/README.md) | Which ServerHello lets a leaked RSA key decrypt the session, and which uses RSA only to sign? |
 
-The first lab accompanies the new article. Labs 02–04 reconstruct the practical exercises in historical notes IV–VI. Labs 05 and 06 turn examples from notes II and III into programs with packet checks. Lab 07 goes beyond the column: it applies lab 05's variable-length parsing to a TLS handshake. Note I and its companion video introduce the architecture; the [column index](docs/column.zh.md) maps them to the first trace.
+The first lab accompanies the Ethernet article. Labs 02–04 reconstruct the practical exercises in historical notes IV–VI. Labs 05 and 06 turn examples from notes II and III into programs with packet checks. Lab 07 goes beyond the column and applies lab 05's variable-length parsing to a TLS handshake. Note I and its companion video introduce the architecture; the [column index](docs/column.zh.md) maps them to the first trace.
 
 ## Check a result
 

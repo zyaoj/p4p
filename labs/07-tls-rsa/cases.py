@@ -26,14 +26,14 @@ def checksum(data):
     return (~total) & 0xffff
 
 
-def frame(payload, from_server=True, flags=0x18):
+def frame(payload, client_port, from_server=True, flags=0x18):
     src, dst = (SERVER, CLIENT) if from_server else (CLIENT, SERVER)
-    ports = (MQTT_TLS, 50000) if from_server else (50000, MQTT_TLS)
+    ports = (MQTT_TLS, client_port) if from_server else (client_port, MQTT_TLS)
     head = struct.pack("!HHIIBBH", *ports, 1, 1, 8 << 4, flags, 502)
     pseudo = src + dst + struct.pack("!BBH", 0, 6, 32 + len(payload))
     csum = checksum(pseudo + head + b"\0\0\0\0" + TIMESTAMPS + payload)
     segment = head + struct.pack("!HH", csum, 0) + TIMESTAMPS + payload
-    prefix = struct.pack("!BBHHHBB", 0x45, 0, 20 + len(segment), 0x1f0, 0x4000, 64, 6)
+    prefix = struct.pack("!BBHHHBB", 0x45, 0, 20 + len(segment), client_port - 50000, 0x4000, 64, 6)
     ip = prefix + struct.pack("!H", checksum(prefix + b"\0\0" + src + dst)) + src + dst
     macs = CLIENT_MAC + SERVER_MAC if from_server else SERVER_MAC + CLIENT_MAC
     return macs + b"\x08\x00" + ip + segment
@@ -69,16 +69,16 @@ client_hello = frame(handshake(1, struct.pack("!H", 0x0303) + nonce("client rand
                                    (0x000a, bytes.fromhex("0002001d")),          # x25519
                                    (0x000d, bytes.fromhex("0006080404010403")),  # PSS, PKCS#1, ECDSA
                                    (0x0033, struct.pack("!HHH", 36, 0x001d, 32) + nonce("client key share"))),
-                               version=0x0301), from_server=False)
-ecdhe_rsa = frame(server_hello(0xc030, b"", RENEGOTIATION, POINT_FORMATS, TICKET, EMS))
-rsa_gcm = frame(server_hello(0x009d, b"", RENEGOTIATION, TICKET, EMS))
-rsa_cbc = frame(server_hello(0x002f, nonce("resumable session"), RENEGOTIATION, EMS))
-tls13 = frame(server_hello(0x1302, nonce("legacy session"), (0x002b, b"\x03\x04"), (0x0033, X25519)))
-ack = frame(b"", from_server=False, flags=0x10)
-application_data = frame(struct.pack("!BHH", 23, 0x0303, 48) + nonce("ciphertext") + nonce("tag", 16))
+                               version=0x0301), 50001, from_server=False)
+ecdhe_rsa = frame(server_hello(0xc030, b"", RENEGOTIATION, POINT_FORMATS, TICKET, EMS), 50002)
+rsa_gcm = frame(server_hello(0x009d, b"", RENEGOTIATION, TICKET, EMS), 50003)
+rsa_cbc = frame(server_hello(0x002f, nonce("resumable session"), RENEGOTIATION, EMS), 50004)
+tls13 = frame(server_hello(0x1302, nonce("legacy session"), (0x002b, b"\x03\x04"), (0x0033, X25519)), 50005)
+ack = frame(b"", 50006, from_server=False, flags=0x10)
+application_data = frame(struct.pack("!BHH", 23, 0x0303, 48) + nonce("ciphertext") + nonce("tag", 16), 50007)
 
-long_session = frame(server_hello(0x009d, nonce("long session") + b"!"))
-cut_session = frame(server_hello(0x002f, nonce("resumable session"), RENEGOTIATION, EMS)[:70])
+long_session = frame(server_hello(0x009d, nonce("long session") + b"!"), 50008)
+cut_session = frame(server_hello(0x002f, nonce("resumable session"), RENEGOTIATION, EMS)[:70], 50009)
 
 inputs = {0: [client_hello, ecdhe_rsa, rsa_gcm, rsa_cbc, tls13, ack, application_data,
               long_session, cut_session]}
