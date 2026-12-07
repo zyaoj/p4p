@@ -39,3 +39,14 @@ echo "$?"   # 1 is expected here
 ```
 
 The first file contains C. The second contains A, then C. The tool reports one frame versus two and the first difference at frame 1, byte offset 5 (`0x01` versus `0x02`). `compare LEFT RIGHT` checks the captured bytes in frame order, ignoring timestamps and other capture metadata. Exit status **0** means equal, **1** means different, and **greater than 1** means the comparison failed.
+
+The same commands work on the [TLS key-exchange captures](../posts/figures/tls-rsa/captures/):
+
+```sh
+tls=posts/figures/tls-rsa/captures
+tools/pcap list "$tls/one-suite/port0_in.pcap"
+tools/pcap bytes "$tls/one-suite/port0_in.pcap" 4
+tools/pcap compare "$tls/one-suite/port2_out.pcap" "$tls/openssl-default/port2_out.pcap"
+```
+
+The input capture has nine frames. Frame 4 is the static RSA CBC ServerHello whose 32-byte session ID places `00 2f` at byte offset `0x008e`. The comparison exits 1 because `openssl-default/port2_out.pcap` adds that second frame after `00 9d`.
